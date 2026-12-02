@@ -44,7 +44,8 @@ jobs:
     name: Shard (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }})
     needs: checks # no point starting browsers if the code does not even compile
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Install (up to 20 min in the worst case, see below) plus the tests themselves.
+    timeout-minutes: 35
     strategy:
       fail-fast: false # one shard failing should not cancel the others
       matrix:
@@ -68,9 +69,22 @@ jobs:
       - run: npm ci
 
       # Only the browser this job needs (with its system libraries); the API job needs none.
+      # Usually under a minute. On 2 Dec a WebKit shard hung 19 minutes here twice (the browser
+      # download stalled) and the job timeout killed it before any test ran. System libraries get
+      # one long try (killing apt leaves its dpkg lock behind); the browser download gets three
+      # tries of 4 minutes each.
       - name: Install ${{ matrix.project }}
         if: matrix.project != 'api'
-        run: npx playwright install --with-deps ${{ matrix.project }}
+        timeout-minutes: 20
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          timeout 600 npx playwright install-deps "$PROJECT"
+          for attempt in 1 2 3; do
+            timeout 240 npx playwright install "$PROJECT" && exit 0
+            echo "::warning::$PROJECT download: attempt $attempt failed or timed out"
+          done
+          exit 1
 
       # --shard=1/2 runs the first half of the test files of this project, 2/2 the rest.
       - name: Run tests
