@@ -1,5 +1,5 @@
 import { env } from '../../src/config/env';
-import { buildProduct, buildProductPage } from '../../src/data/products';
+import { PRODUCT_PLACEHOLDER_IMAGE, buildProduct, buildProductPage } from '../../src/data/products';
 import { expect, test } from '../../src/fixtures/test';
 import { waitForImages } from '../../src/utils/images';
 
@@ -11,8 +11,9 @@ import { waitForImages } from '../../src/utils/images';
  * Kept stable on purpose:
  *  - Only one area per test (a component or a form), not the whole page, so a change
  *    elsewhere on the page does not fail every test.
- *  - The product grid gets its products from a mocked API (page.route), so the public
- *    demo's data, prices and stock can change without breaking the image.
+ *  - The product grid gets its products from a mocked API (page.route), and every product
+ *    photo is a fixed image from the repo, so the public demo's data, prices, stock and
+ *    image server can change (or be slow) without breaking the image.
  *  - Chromium only, on Linux in CI: fonts and anti-aliasing differ between browsers and
  *    operating systems, so a baseline is only valid for the machine type that made it.
  *    The shared comparison options (animations off, small pixel tolerance) are in
@@ -23,6 +24,8 @@ import { waitForImages } from '../../src/utils/images';
 
 // The catalogue's list request: /products exactly (the same pattern as in the network tests).
 const PRODUCT_LIST = new RegExp(`^${env.apiUrl}/products(\\?.*)?$`);
+// The product photos, served by the shop's front end, e.g. /assets/img/products/hammer01.avif.
+const PRODUCT_IMAGES = '**/assets/img/products/**';
 
 test.describe('Visual regression', { tag: '@visual' }, () => {
   test('[TC-130] navigation bar of a logged-out visitor', async ({ loginPage }) => {
@@ -57,6 +60,10 @@ test.describe('Visual regression', { tag: '@visual' }, () => {
       buildProduct({ name: 'Visual Pliers', price: 7.05, is_eco_friendly: true, co2_rating: 'A' }),
     ];
     await page.route(PRODUCT_LIST, (route) => route.fulfill({ json: buildProductPage(products) }));
+    // The file is a PNG; the browser goes by the content type, not by the .avif in the URL.
+    await page.route(PRODUCT_IMAGES, (route) =>
+      route.fulfill({ path: PRODUCT_PLACEHOLDER_IMAGE, contentType: 'image/png' }),
+    );
 
     await homePage.open();
     await expect(homePage.productCards).toHaveCount(products.length);
