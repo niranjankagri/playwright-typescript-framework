@@ -1,5 +1,5 @@
 # Continuous integration: static checks first, then the API and UI tests split into parallel
-# shards, then one result per project (api, chromium, firefox, webkit) and one merged HTML report.
+# shards, then one result per project (api, chromium, firefox, webkit, visual) and one merged HTML report.
 #
 # Runs on every push and pull request to main, by hand (Actions tab -> Run workflow),
 # and every night: the shop under test is a public demo that can change without any
@@ -12,6 +12,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: Update the visual baselines (rewrites changed images; download them from the visual-baselines artifact)
+        type: boolean
+        default: false
   schedule:
     - cron: '0 4 * * *' # 04:00 UTC every day
 
@@ -57,6 +62,7 @@ jobs:
           - { project: firefox, shard: 2, total: 2 }
           - { project: webkit, shard: 1, total: 2 }
           - { project: webkit, shard: 2, total: 2 }
+          - { project: visual, shard: 1, total: 1 }
     env:
       # Names this shard's blob report, e.g. report-chromium-1.zip (see playwright.config.ts).
       BLOB_NAME: ${{ matrix.project }}-${{ matrix.shard }}
@@ -73,11 +79,12 @@ jobs:
       # download stalled) and the job timeout killed it before any test ran. System libraries get
       # one long try (killing apt leaves its dpkg lock behind); the browser download gets three
       # tries of 4 minutes each.
+      # The visual project runs in Chromium, so it installs that browser.
       - name: Install ${{ matrix.project }}
         if: matrix.project != 'api'
         timeout-minutes: 20
         env:
-          PROJECT: ${{ matrix.project }}
+          PROJECT: ${{ matrix.project == 'visual' && 'chromium' || matrix.project }}
         run: |
           timeout 600 npx playwright install-deps "$PROJECT"
           for attempt in 1 2 3; do
@@ -87,8 +94,24 @@ jobs:
           exit 1
 
       # --shard=1/2 runs the first half of the test files of this project, 2/2 the rest.
+      # A run started by hand with "Update the visual baselines" rewrites changed baseline images
+      # (visual project only) instead of failing on them.
       - name: Run tests
-        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.total }}
+        env:
+          UPDATE: ${{ matrix.project == 'visual' && inputs.update_snapshots && '--update-snapshots=changed' || '' }}
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.total }} $UPDATE
+
+      # The baseline images as this Linux runner sees them: new ones (a test without a baseline
+      # writes one and fails) and, after "Update the visual baselines", the rewritten ones.
+      # Review them, then commit them into tests/visual/visual.spec.ts-snapshots/ (README, "Visual tests").
+      - name: Upload visual baselines
+        if: ${{ matrix.project == 'visual' && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines
+          path: tests/visual/*-snapshots/
+          if-no-files-found: ignore
+          retention-days: 7
 
       # Upload even when tests failed: that is exactly when the report is needed.
       - name: Upload blob report
@@ -115,6 +138,7 @@ jobs:
           - { project: chromium, shards: 2 }
           - { project: firefox, shards: 2 }
           - { project: webkit, shards: 2 }
+          - { project: visual, shards: 1 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

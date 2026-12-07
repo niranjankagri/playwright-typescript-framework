@@ -76,10 +76,11 @@ src/
   api/                     AuthApi, ProductsApi, CartsApi (service objects) + schemas.ts (zod contracts)
   fixtures/test.ts         the extended `test`: page objects, API clients, testUser, loggedIn option
   data/                    test data builders (new users, mocked products, billing address)
-  utils/                   step decorator, bot-check skip, money (exact cents), sorting check
+  utils/                   step decorator, bot-check skip, money (exact cents), sorting check, image-load wait
 tests/
   api/                     *.api.spec.ts: no browser
   ui/                      *.spec.ts: run once per browser project
+  visual/                  visual.spec.ts + visual.spec.ts-snapshots/ (baseline images, made on Linux by CI)
 playwright.config.ts       projects, timeouts, reporters, evidence on failure
 .github/workflows/ci.yml   CI pipeline
 ```
@@ -93,9 +94,31 @@ expected results) in **[docs/manual-test-cases.md](docs/manual-test-cases.md)**:
 | IDs              | Area                                                                  |
 | ---------------- | --------------------------------------------------------------------- |
 | TC-101 to TC-124 | UI: catalogue, sorting, login, product page, checkout, mocked network |
+| TC-130 to TC-133 | Visual regression: header, login form, product cards                  |
 | TC-201 to TC-223 | API: auth, carts, products                                            |
 
 Run one case in every browser: `npx playwright test -g "TC-116"`.
+
+## Visual tests
+
+`tests/visual/visual.spec.ts` compares four areas with stored baseline images (`toHaveScreenshot`): the navigation
+bar, the empty login form, the login form with its field errors, and the product cards. They catch what a functional
+check misses: a broken layout, a missing icon, wrong colours, while every element is still there.
+
+- **One area per test, not the whole page**, so a change in one place does not fail every image.
+- **Mocked data for the product cards** (`page.route`, like the network tests): the public demo's products and prices
+  change, a baseline must not.
+- **Chromium on Linux only** (project `visual`): fonts and anti-aliasing differ between browsers and operating
+  systems, so a baseline is only valid where it was made. CI makes and checks them; images from a local Windows or
+  macOS run (`*-win32.png`, `*-darwin.png`) are git-ignored, so `npm run test:visual` works locally as a
+  self-check without touching the committed baselines.
+- **Stable by design**: animations off, cursor hidden, all images loaded before the screenshot
+  (`src/utils/images.ts`), and up to 1% pixel difference allowed for anti-aliasing noise (`playwright.config.ts`).
+
+**Updating the baselines** after an intended design change: Actions › CI › Run workflow, tick
+**Update the visual baselines**. The `visual` shard then rewrites the changed images and uploads them as the
+artifact `visual-baselines`; review them, copy them into `tests/visual/visual.spec.ts-snapshots/` and commit them in
+a pull request. A failing visual test shows expected, actual and diff side by side in the HTML report.
 
 ## Design decisions
 
@@ -178,10 +201,10 @@ snapshots, network and console) and a page snapshot (`error-context.md`). On a r
 (the demo can change without a commit here):
 
 1. **checks**: `npm run check` (typecheck, ESLint, Prettier). Nothing else starts if this fails.
-2. **shards**: seven parallel jobs. The API tests run in one job; the UI tests of each browser are split across two
+2. **shards**: eight parallel jobs. The API tests and the visual tests run in one job each; the UI tests of each browser are split across two
    machines with Playwright's `--shard=1/2` and `--shard=2/2`. Each job installs only its own browser and uploads a blob
    report, also when tests fail.
-3. **tests**: one job per project (`Tests (api)`, `Tests (chromium)`, ...) merges that project's shards with
+3. **tests**: one job per project (`Tests (api)`, `Tests (chromium)`, ..., `Tests (visual)`) merges that project's shards with
    `playwright merge-reports` into the same JUnit XML and JSON report an unsharded run writes, then
    [`src/ci/check-merged-results.mts`](src/ci/check-merged-results.mts) fails the job if a shard is missing or a test
    failed. So the pull request checks and the artifact names did not change when sharding came in.

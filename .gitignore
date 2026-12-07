@@ -6,6 +6,11 @@ playwright-report/
 test-results/
 blob-report/
 
+# Visual baselines are made on Linux by CI (README, "Visual tests"); images a local
+# Windows or macOS run writes are only valid on that machine, so they are not committed.
+tests/visual/**/*-win32.png
+tests/visual/**/*-darwin.png
+
 # Local settings (copy .env.example to .env)
 .env
 

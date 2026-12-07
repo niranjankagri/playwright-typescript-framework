@@ -19,6 +19,8 @@ export class HomePage extends BasePage {
   readonly sortDropdown: Locator;
   /** One link per product card in the grid. */
   readonly productCards: Locator;
+  /** The element that holds the product cards (their direct parent); the visual tests compare it as one image. */
+  readonly productGrid: Locator;
   readonly productNames: Locator;
   readonly productPrices: Locator;
 
@@ -35,6 +37,8 @@ export class HomePage extends BasePage {
     this.sortDropdown = page.getByTestId('sort');
     // Card ids are product ids ("product-01M4J9..."), so match on the prefix.
     this.productCards = page.locator('a[data-test^="product-"]');
+    // The grid has no data-test of its own; the cards' parent is it, whatever its CSS classes are.
+    this.productGrid = this.productCards.first().locator('xpath=..');
     this.productNames = page.getByTestId('product-name');
     this.productPrices = page.getByTestId('product-price');
   }
