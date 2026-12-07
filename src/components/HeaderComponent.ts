@@ -8,6 +8,8 @@ import { step } from '../utils/step';
  * gets one instead of repeating these locators.
  */
 export class HeaderComponent {
+  /** The whole navigation bar; the visual tests compare it as one image. */
+  readonly root: Locator;
   readonly signInLink: Locator;
   /** The button with the user's name; it opens the account menu. */
   readonly userMenuButton: Locator;
@@ -20,6 +22,7 @@ export class HeaderComponent {
    * Builds the locators once; Playwright locators are lazy, so nothing is looked up until a step uses them.
    */
   constructor(page: Page) {
+    this.root = page.locator('nav.navbar');
     this.signInLink = page.getByTestId('nav-sign-in');
     this.userMenuButton = page.getByTestId('nav-menu');
     this.signOutLink = page.getByTestId('nav-sign-out');

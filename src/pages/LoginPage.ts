@@ -6,6 +6,8 @@ import { step } from '../utils/step';
 export class LoginPage extends BasePage {
   static readonly path = '/auth/login';
 
+  /** The sign-in form with its fields, buttons and messages (compared as one image in the visual tests). */
+  readonly form: Locator;
   readonly emailInput: Locator;
   readonly passwordInput: Locator;
   readonly submitButton: Locator;
@@ -20,6 +22,7 @@ export class LoginPage extends BasePage {
    */
   constructor(page: Page) {
     super(page);
+    this.form = page.getByTestId('login-form');
     this.emailInput = page.getByTestId('email');
     this.passwordInput = page.getByTestId('password');
     this.submitButton = page.getByTestId('login-submit');

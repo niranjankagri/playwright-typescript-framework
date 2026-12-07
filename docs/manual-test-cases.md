@@ -4,10 +4,11 @@ The test cases this framework automates, written as a tester would run them by h
 an ID; the automated test that covers it carries the same ID at the start of its name
 (`[TC-101] ...`), so a failure in the report leads straight to the case below.
 
-| ID range         | Area                                  | Automated in                                     |
-| ---------------- | ------------------------------------- | ------------------------------------------------ |
-| TC-101 to TC-124 | Toolshop web shop in the browser (UI) | `tests/ui/*.spec.ts` (Chromium, Firefox, WebKit) |
-| TC-201 to TC-223 | Toolshop REST API                     | `tests/api/*.api.spec.ts` (project `api`)        |
+| ID range         | Area                                   | Automated in                                     |
+| ---------------- | -------------------------------------- | ------------------------------------------------ |
+| TC-101 to TC-124 | Toolshop web shop in the browser (UI)  | `tests/ui/*.spec.ts` (Chromium, Firefox, WebKit) |
+| TC-130 to TC-133 | Visual regression (screenshot compare) | `tests/visual/visual.spec.ts` (project `visual`) |
+| TC-201 to TC-223 | Toolshop REST API                      | `tests/api/*.api.spec.ts` (project `api`)        |
 
 ## Setup for manual runs
 
@@ -47,6 +48,10 @@ an ID; the automated test that covers it carries the same ID at the start of its
 | TC-122 | Failing product API leaves the rest of the page working | Network        | Medium   |
 | TC-123 | Sorting asks the API for sorted data                    | Network        | Low      |
 | TC-124 | Search sends the term to the search endpoint            | Network        | Low      |
+| TC-130 | Navigation bar of a logged-out visitor looks right      | Visual         | Medium   |
+| TC-131 | Empty login form looks right                            | Visual         | Medium   |
+| TC-132 | Login form with field errors looks right                | Visual         | Low      |
+| TC-133 | Product cards from a fixed product set look right       | Visual         | Medium   |
 | TC-201 | A new customer can register                             | API / Smoke    | High     |
 | TC-202 | Registering the same e-mail twice: 409                  | API / Negative | High     |
 | TC-203 | Valid login returns a bearer JWT                        | API / Smoke    | High     |
@@ -283,6 +288,51 @@ Automated by `[TC-124] search sends the search term to the search endpoint`.
 | --- | ---------------- | --------------------------------------------------------------------- |
 | 1   | Search for `saw` | Request to `/products/search` with body `{"q":"saw"}`, answered `2xx` |
 | 2   | Compare          | As many cards as products in the answer's `data`                      |
+
+---
+
+## UI: visual regression (`tests/visual/visual.spec.ts`)
+
+Each case compares one area of a page with a stored baseline image (Chromium, 1280x720 window). By hand: put the
+screen next to the baseline in `tests/visual/visual.spec.ts-snapshots/` and look for layout, colour, icon or spacing
+differences. Animations and the text cursor do not count.
+
+### TC-130 Navigation bar of a logged-out visitor looks right
+
+Automated by `[TC-130] navigation bar of a logged-out visitor`.
+
+| #   | Step                                     | Expected result                                                                    |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | Not logged in, open `/auth/login`        | Login page open                                                                    |
+| 2   | Compare the navigation bar with baseline | Logo left; **Home**, **Categories**, **Contact**, **Sign in**, language menu right |
+
+### TC-131 Empty login form looks right
+
+Automated by `[TC-131] empty login form`.
+
+| #   | Step                           | Expected result                                                                      |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------ |
+| 1   | Open `/auth/login`             | Login page open                                                                      |
+| 2   | Compare the form with baseline | E-mail and password fields with placeholders, show-password button, **Login** button |
+
+### TC-132 Login form with field errors looks right
+
+Automated by `[TC-132] login form with the field errors shown`.
+
+| #   | Step                                | Expected result                                                                 |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| 1   | Open `/auth/login`, click **Login** | "Email is required" and "Password is required" shown                            |
+| 2   | Compare the form with baseline      | Both fields red-bordered with an error icon; each message in a red box below it |
+
+### TC-133 Product cards from a fixed product set look right
+
+Automated by `[TC-133] product cards rendered from a fixed set of products`. Test data: three products served by a
+mocked `/products` (see "Setup"): one normal, one out of stock, one eco-friendly with CO2 rating A.
+
+| #   | Step                                     | Expected result                                                                                     |
+| --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1   | Override `/products`, open the home page | Exactly three cards                                                                                 |
+| 2   | Compare the product grid with baseline   | Image, name, CO2 scale and price per card; "Out of stock" on the second; **ECO** badge on the third |
 
 ---
 

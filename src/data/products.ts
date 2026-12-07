@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { type Product, ProductPageSchema } from '../api/schemas';
 
 /**
@@ -14,6 +15,13 @@ export type MockProduct = Product & {
   is_eco_friendly: boolean;
   product_image: { file_name: string; title: string };
 };
+
+/**
+ * A small fixed product photo kept in the repo (images/product-placeholder.png). The visual tests
+ * serve it for every product image, so a card never waits for the demo shop's image server, which
+ * can be slow or blocked by bot protection on CI runners, and always looks the same.
+ */
+export const PRODUCT_PLACEHOLDER_IMAGE = path.join(__dirname, 'images', 'product-placeholder.png');
 
 let sequence = 0;
 

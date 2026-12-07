@@ -5,6 +5,7 @@ import { env } from './src/config/env';
  * Projects:
  *  - api:      REST API tests, no browser at all
  *  - chromium, firefox, webkit: the UI tests, once per browser engine
+ *  - visual:   screenshot comparisons against stored baselines (Chromium only, baselines made on Linux by CI)
  *
  * Run one project with --project, e.g.  npx playwright test --project=chromium
  * Tests that need a logged-in user get it through the API per test
@@ -21,7 +22,17 @@ export default defineConfig({
   // The shared demo site rate-limits hard bursts; a few workers are fast and polite.
   workers: env.isCI ? 2 : 4,
   timeout: 45_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    // Shared settings for every toHaveScreenshot() in the visual tests.
+    toHaveScreenshot: {
+      // Stop CSS animations and transitions and hide the text cursor, so both never change an image.
+      animations: 'disabled',
+      caret: 'hide',
+      // Up to 1% of the pixels may differ (anti-aliasing noise); a real layout change is far more.
+      maxDiffPixelRatio: 0.01,
+    },
+  },
 
   // On CI every shard writes a blob report (named after the shard, e.g. report-chromium-1.zip, so they don't collide);
   // later jobs merge them per project (JUnit + JSON) and into one HTML report. Locally: list + HTML.
@@ -71,6 +82,12 @@ export default defineConfig({
       name: 'webkit',
       testDir: './tests/ui',
       use: { ...devices['Desktop Safari'] },
+    },
+    {
+      // One browser only: a baseline image is valid for one browser on one operating system.
+      name: 'visual',
+      testDir: './tests/visual',
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });
