@@ -49,8 +49,8 @@ jobs:
     name: Shard (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }})
     needs: checks # no point starting browsers if the code does not even compile
     runs-on: ubuntu-latest
-    # Install (up to 20 min in the worst case, see below) plus the tests themselves.
-    timeout-minutes: 35
+    # Install (up to 32 min in the worst case, see below) plus the tests themselves.
+    timeout-minutes: 45
     strategy:
       fail-fast: false # one shard failing should not cancel the others
       matrix:
@@ -76,17 +76,27 @@ jobs:
 
       # Only the browser this job needs (with its system libraries); the API job needs none.
       # Usually under a minute. On 2 Dec a WebKit shard hung 19 minutes here twice (the browser
-      # download stalled) and the job timeout killed it before any test ran. System libraries get
-      # one long try (killing apt leaves its dpkg lock behind); the browser download gets three
-      # tries of 4 minutes each.
+      # download stalled) and the job timeout killed it before any test ran. On 8 and 9 Dec the
+      # Ubuntu apt mirrors crawled and the WebKit system libraries (the biggest set) hit the
+      # 10-minute limit. So system libraries get two tries (10 + 8 minutes); before the second,
+      # a killed apt is stopped for good and dpkg finishes what it started, so the lock is free
+      # again, and the packages already downloaded stay in apt's cache. The browser download
+      # gets three tries of 4 minutes each.
       # The visual project runs in Chromium, so it installs that browser.
       - name: Install ${{ matrix.project }}
         if: matrix.project != 'api'
-        timeout-minutes: 20
+        timeout-minutes: 32
         env:
           PROJECT: ${{ matrix.project == 'visual' && 'chromium' || matrix.project }}
         run: |
-          timeout 600 npx playwright install-deps "$PROJECT"
+          if ! timeout 600 npx playwright install-deps "$PROJECT"; then
+            echo "::warning::$PROJECT system libraries: attempt 1 failed or timed out"
+            sudo pkill -x apt-get || true
+            sudo pkill -x dpkg || true
+            sleep 5
+            sudo dpkg --configure -a
+            timeout 480 npx playwright install-deps "$PROJECT"
+          fi
           for attempt in 1 2 3; do
             timeout 240 npx playwright install "$PROJECT" && exit 0
             echo "::warning::$PROJECT download: attempt $attempt failed or timed out"
