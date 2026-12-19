@@ -28,6 +28,10 @@ concurrency:
 permissions:
   contents: read
 
+# Every upload below sets `overwrite: true`. "Re-run failed jobs" keeps the artifacts of the earlier
+# attempt, so a re-run shard would leave two blob reports with the same name, and the download step
+# does not always take the newer one (README, "Lessons from building it").
+
 jobs:
   checks:
     name: Typecheck, lint, format
@@ -121,6 +125,7 @@ jobs:
           name: visual-baselines
           path: tests/visual/*-snapshots/
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 7
 
       # Upload even when tests failed: that is exactly when the report is needed.
@@ -130,6 +135,7 @@ jobs:
         with:
           name: blob-report-${{ matrix.project }}-${{ matrix.shard }}
           path: blob-report
+          overwrite: true
           retention-days: 3
 
   # One job per project merges that project's shards into a single result, so the pull
@@ -186,6 +192,7 @@ jobs:
           name: junit-${{ matrix.project }}
           path: test-results/junit.xml
           if-no-files-found: warn
+          overwrite: true
           retention-days: 30
 
       # The same results as Playwright's JSON report, which keeps every retry attempt
@@ -197,6 +204,7 @@ jobs:
           name: playwright-json-${{ matrix.project }}
           path: test-results/results.json
           if-no-files-found: warn
+          overwrite: true
           retention-days: 30
 
   report:
@@ -228,4 +236,5 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report
+          overwrite: true
           retention-days: 14

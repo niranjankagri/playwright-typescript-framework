@@ -243,6 +243,10 @@ Dependabot proposes dependency and GitHub Actions updates once a month (minor an
   the shared demo rejecting a valid order, so the test is not changed to get around it;
   [`payWith()`](src/pages/CheckoutPage.ts) now waits for that response and fails with the shop's own reason instead
   of a 10 s wait for a confirmation that never comes.
+- After "Re-run failed jobs", `Tests (firefox)` stayed red although its shard had just passed. GitHub keeps the
+  artifacts of every attempt, so the run held two `blob-report-firefox-1`, and `download-artifact` took the one with the
+  higher id, which was the older, failed one: ids do not follow time. The same mix-up could hide a new failure behind an
+  old pass. Every upload in `ci.yml` now sets `overwrite: true`, so a re-run replaces its earlier report.
 - Recording a video of every test (`retain-on-failure`) cost about 25 s per test locally, which the trace showed as
   teardown time; `on-first-retry` keeps video for the runs that need it.
 
