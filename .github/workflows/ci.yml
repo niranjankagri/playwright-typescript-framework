@@ -18,7 +18,9 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '0 4 * * *' # 04:00 UTC every day
+    # Not on the full hour: the shop resets its data then (GitHub often starts it hours later anyway,
+    # so every shard also checks the time itself, see "Stay clear of the hourly reset")
+    - cron: '17 4 * * *' # 04:17 UTC every day
 
 # A newer push to the same branch cancels the run that is still going.
 concurrency:
@@ -106,6 +108,10 @@ jobs:
             echo "::warning::$PROJECT download: attempt $attempt failed or timed out"
           done
           exit 1
+
+      # At most 4 minutes, and only when the tests would run across a full hour (see the script).
+      - name: Stay clear of the hourly reset
+        run: node src/ci/avoid-hourly-reset.mts
 
       # --shard=1/2 runs the first half of the test files of this project, 2/2 the rest.
       # A run started by hand with "Update the visual baselines" rewrites changed baseline images
