@@ -168,6 +168,9 @@ So the tests own or look up everything they depend on:
 - **Counts:** the catalogue tests ask the API what to expect at run time instead of hard-coding numbers.
 - **Carts:** every API cart test creates its own cart.
 
+- **The hourly reset:** around every full hour the shop loses its data for well under a minute. A CI shard whose tests
+  would run into it waits first ([`avoid-hourly-reset.mts`](src/ci/avoid-hourly-reset.mts), at most 4 minutes).
+
 CI also retries twice, to tell a real failure from a network hiccup.
 
 **No fixed waits.** No `waitForTimeout` anywhere (an ESLint rule enforces it). Web-first assertions retry on their own,
@@ -247,6 +250,11 @@ Dependabot proposes dependency and GitHub Actions updates once a month (minor an
   artifacts of every attempt, so the run held two `blob-report-firefox-1`, and `download-artifact` took the one with the
   higher id, which was the older, failed one: ids do not follow time. The same mix-up could hide a new failure behind an
   old pass. Every upload in `ci.yml` now sets `overwrite: true`, so a re-run replaces its earlier report.
+- Nightly runs failed on 19, 23 and 24 Dec with registration answering **500**, products missing and carts that could not
+  be created. It looked like too many parallel jobs, but the job logs showed every failure starting within seconds of a
+  full hour and ending about 45 seconds after it. All retries fell into the same gap. The fix is not another retry,
+  which could hide a real failure, but not to start the tests there. Longer outages of the demo (14, 16 and 18 Dec:
+  requests timing out) are a different cause and still fail the run.
 - Recording a video of every test (`retain-on-failure`) cost about 25 s per test locally, which the trace showed as
   teardown time; `on-first-retry` keeps video for the runs that need it.
 
