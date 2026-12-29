@@ -23,7 +23,8 @@ export default defineConfig({
   workers: env.isCI ? 2 : 4,
   timeout: 45_000,
   expect: {
-    timeout: 10_000,
+    // The shop's API sometimes holds every request for 10 s and then answers 200 (README, "Lessons"): wait longer than that.
+    timeout: 15_000,
     // Shared settings for every toHaveScreenshot() in the visual tests.
     toHaveScreenshot: {
       // Stop CSS animations and transitions and hide the text cursor, so both never change an image.
