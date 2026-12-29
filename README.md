@@ -245,7 +245,7 @@ Dependabot proposes dependency and GitHub Actions updates once a month (minor an
   same valid address (1010 Vienna, Austria) that the retry ordered successfully, and the page shows no error. That is
   the shared demo rejecting a valid order, so the test is not changed to get around it;
   [`payWith()`](src/pages/CheckoutPage.ts) now waits for that response and fails with the shop's own reason instead
-  of a 10 s wait for a confirmation that never comes.
+  of a long wait for a confirmation that never comes.
 - After "Re-run failed jobs", `Tests (firefox)` stayed red although its shard had just passed. GitHub keeps the
   artifacts of every attempt, so the run held two `blob-report-firefox-1`, and `download-artifact` took the one with the
   higher id, which was the older, failed one: ids do not follow time. The same mix-up could hide a new failure behind an
@@ -255,6 +255,10 @@ Dependabot proposes dependency and GitHub Actions updates once a month (minor an
   full hour and ending about 45 seconds after it. All retries fell into the same gap. The fix is not another retry,
   which could hide a real failure, but not to start the tests there. Longer outages of the demo (14, 16 and 18 Dec:
   requests timing out) are a different cause and still fail the run.
+- Six tests needed a retry on 28 Dec, in two groups that started within a second on different machines. The network log
+  in the traces showed no 429 and no 5xx: the shop's API held every request and then answered the ones that finished
+  with **its normal status after 10.0 s**, just as the 10 s `expect` timeout ended. That timeout is now 15 s, which
+  outlasts such a stall. A shop that stays down still fails the test, and a slow test still counts against its 45 s limit.
 - Recording a video of every test (`retain-on-failure`) cost about 25 s per test locally, which the trace showed as
   teardown time; `on-first-retry` keeps video for the runs that need it.
 
